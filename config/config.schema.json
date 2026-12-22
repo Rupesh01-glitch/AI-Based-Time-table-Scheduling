@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://timetable-scheduler.local/schemas/config.schema.json",
+  "title": "Timetable Scheduler Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "config_version",
+    "app",
+    "feature_flags",
+    "room_types",
+    "default_time_grid",
+    "credit_rules",
+    "constraints",
+    "rbac",
+    "ui"
+  ],
+  "properties": {
+    "config_version": { "type": "string", "minLength": 1 },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "database_url", "default_grid_code", "solver_defaults"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "database_url": { "type": "string", "minLength": 1 },
+        "default_grid_code": { "type": "string", "minLength": 1 },
+        "run_statuses": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "solver_defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_nodes", "time_limit_seconds", "max_explanations_per_session"],
+          "properties": {
+            "max_nodes": { "type": "integer", "minimum": 10 },
+            "time_limit_seconds": { "type": "number", "exclusiveMinimum": 0 },
+            "max_explanations_per_session": { "type": "integer", "minimum": 1 },
+            "default_max_daily_faculty_slots": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "feature_flags": {
+      "type": "object",
+      "additionalProperties": { "type": "boolean" }
+    },
+    "room_types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "label"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "label": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "default_time_grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "name", "days", "slots"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "days": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "label", "order"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "order": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "slots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "label", "start_time", "end_time", "duration_minutes", "is_break", "kind"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "label": { "type": "string", "minLength": 1 },
+              "start_time": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+              "end_time": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+              "duration_minutes": { "type": "integer", "minimum": 1 },
+              "is_break": { "type": "boolean" },
+              "kind": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "credit_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["credits", "default_weekly_sessions", "default_consecutive_slots", "weight"],
+        "properties": {
+          "credits": { "type": "number", "minimum": 0 },
+          "default_weekly_sessions": { "type": "integer", "minimum": 1 },
+          "default_consecutive_slots": { "type": "integer", "minimum": 1 },
+          "weight": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enabled", "kind"],
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "kind": { "type": "string", "enum": ["hard", "soft"] },
+          "weight": { "type": "number", "minimum": 0 },
+          "description": { "type": "string" },
+          "params": { "type": "object" }
+        }
+      }
+    },
+    "rbac": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default_role", "roles"],
+      "properties": {
+        "default_role": { "type": "string", "minLength": 1 },
+        "roles": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "permissions"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "description": { "type": "string" },
+              "permissions": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default_view", "views", "status_labels"],
+      "properties": {
+        "default_view": { "type": "string", "minLength": 1 },
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "label", "permission"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "permission": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "status_labels": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,193 @@
+config_version: "1.0.0"
+
+app:
+  name: "Modular Timetable Scheduler"
+  database_url: "sqlite:///data/timetable.db"
+  default_grid_code: "standard_5day"
+  run_statuses:
+    - "draft"
+    - "published"
+    - "archived"
+  solver_defaults:
+    max_nodes: 25000
+    time_limit_seconds: 15.0
+    max_explanations_per_session: 8
+    default_max_daily_faculty_slots: 5
+
+feature_flags:
+  enable_soft_optimization: true
+  enable_travel_buffer: true
+  enable_run_diff: true
+  enable_manual_swap: true
+  enable_ical_export: true
+  enable_pdf_print_export: true
+  allow_partial_runs: true
+
+room_types:
+  - key: "lecture_hall"
+    label: "Lecture Hall"
+    description: "Tiered or standard classroom for theory sessions."
+  - key: "computer_lab"
+    label: "Computer Lab"
+    description: "Workstation-equipped room for programming and systems labs."
+  - key: "science_lab"
+    label: "Science / Hardware Lab"
+    description: "Specialized bench room for electronics or science practicals."
+  - key: "seminar_room"
+    label: "Seminar Room"
+    description: "Small-group room for tutorials, electives, or discussions."
+
+default_time_grid:
+  code: "standard_5day"
+  name: "Standard 5-Day Academic Grid"
+  days:
+    - { key: "mon", label: "Monday", order: 0 }
+    - { key: "tue", label: "Tuesday", order: 1 }
+    - { key: "wed", label: "Wednesday", order: 2 }
+    - { key: "thu", label: "Thursday", order: 3 }
+    - { key: "fri", label: "Friday", order: 4 }
+  slots:
+    - { index: 0, label: "P1", start_time: "09:00", end_time: "09:55", duration_minutes: 55, is_break: false, kind: "teaching" }
+    - { index: 1, label: "P2", start_time: "10:00", end_time: "10:55", duration_minutes: 55, is_break: false, kind: "teaching" }
+    - { index: 2, label: "P3", start_time: "11:05", end_time: "12:00", duration_minutes: 55, is_break: false, kind: "teaching" }
+    - { index: 3, label: "P4", start_time: "12:05", end_time: "13:00", duration_minutes: 55, is_break: false, kind: "teaching" }
+    - { index: 4, label: "Lunch", start_time: "13:00", end_time: "14:00", duration_minutes: 60, is_break: true, kind: "break" }
+    - { index: 5, label: "P5", start_time: "14:00", end_time: "14:55", duration_minutes: 55, is_break: false, kind: "teaching" }
+    - { index: 6, label: "P6", start_time: "15:00", end_time: "15:55", duration_minutes: 55, is_break: false, kind: "teaching" }
+    - { index: 7, label: "P7", start_time: "16:00", end_time: "16:55", duration_minutes: 55, is_break: false, kind: "teaching" }
+
+credit_rules:
+  - { credits: 1, default_weekly_sessions: 1, default_consecutive_slots: 1, weight: 1.0 }
+  - { credits: 2, default_weekly_sessions: 2, default_consecutive_slots: 1, weight: 1.5 }
+  - { credits: 3, default_weekly_sessions: 3, default_consecutive_slots: 1, weight: 2.0 }
+  - { credits: 4, default_weekly_sessions: 3, default_consecutive_slots: 1, weight: 2.5 }
+
+constraints:
+  faculty_clash:
+    enabled: true
+    kind: "hard"
+    description: "A faculty member cannot teach two sessions at the same day and slot."
+    params: {}
+  batch_clash:
+    enabled: true
+    kind: "hard"
+    description: "A student batch cannot attend two sessions at the same day and slot."
+    params: {}
+  room_clash:
+    enabled: true
+    kind: "hard"
+    description: "A room cannot host two sessions at the same day and slot."
+    params: {}
+  room_type_match:
+    enabled: true
+    kind: "hard"
+    description: "Assigned room type must match one of the subject's allowed room types."
+    params: {}
+  room_capacity:
+    enabled: true
+    kind: "hard"
+    description: "Assigned room capacity must accommodate the batch size or subject minimum."
+    params: {}
+  consecutive_block:
+    enabled: true
+    kind: "hard"
+    description: "Multi-slot sessions must occupy contiguous non-break slots on the same day."
+    params: {}
+  faculty_availability:
+    enabled: true
+    kind: "hard"
+    description: "Sessions must respect declared faculty unavailable days/slots."
+    params: {}
+  holiday_calendar:
+    enabled: true
+    kind: "hard"
+    description: "Sessions cannot be placed on blocked holiday days or slots."
+    params: {}
+  max_daily_faculty_load:
+    enabled: true
+    kind: "hard"
+    description: "Prevents exceeding a faculty member's daily teaching slot limit."
+    params:
+      fallback_max_daily_slots: 5
+  travel_buffer:
+    enabled: true
+    kind: "hard"
+    description: "Requires a break/free slot when a faculty moves between different buildings."
+    params:
+      require_gap_across_buildings: true
+      feature_flag: "enable_travel_buffer"
+  faculty_slot_preference:
+    enabled: true
+    kind: "soft"
+    weight: 4.0
+    description: "Rewards preferred day/slot placements and penalizes discouraged ones."
+    params: {}
+  subject_day_spread:
+    enabled: true
+    kind: "soft"
+    weight: 3.0
+    description: "Encourages distributing repeated weekly sessions of a subject across distinct days."
+    params: {}
+  batch_compactness:
+    enabled: true
+    kind: "soft"
+    weight: 2.0
+    description: "Encourages compact daily schedules with minimal idle gaps for batches."
+    params: {}
+  preferred_room_match:
+    enabled: true
+    kind: "soft"
+    weight: 1.5
+    description: "Rewards placing a subject in one of its preferred rooms."
+    params: {}
+
+rbac:
+  default_role: "student"
+  roles:
+    admin:
+      label: "Administrator"
+      description: "Full access to configuration, entities, generation, overrides, publishing, and audits."
+      permissions:
+        - "config:read"
+        - "config:write"
+        - "entity:read"
+        - "entity:write"
+        - "run:read"
+        - "run:generate"
+        - "run:publish"
+        - "run:archive"
+        - "run:diff"
+        - "override:validate"
+        - "override:save"
+        - "export:run"
+        - "audit:read"
+    faculty:
+      label: "Faculty"
+      description: "Can read timetables, generate drafts, validate swaps, and export runs."
+      permissions:
+        - "config:read"
+        - "entity:read"
+        - "run:read"
+        - "run:diff"
+        - "override:validate"
+        - "export:run"
+    student:
+      label: "Student / Viewer"
+      description: "Read-only access to published timetables and exports."
+      permissions:
+        - "config:read"
+        - "entity:read"
+        - "run:read"
+        - "export:run"
+
+ui:
+  default_view: "timetable"
+  views:
+    - { key: "timetable", label: "Timetable & Editor", permission: "run:read" }
+    - { key: "runs", label: "Runs & Diagnostics", permission: "run:read" }
+    - { key: "entities", label: "Manage Data", permission: "entity:read" }
+    - { key: "settings", label: "Config & Audit", permission: "config:read" }
+  status_labels:
+    draft: "Draft"
+    published: "Published"
+    archived: "Archived"
