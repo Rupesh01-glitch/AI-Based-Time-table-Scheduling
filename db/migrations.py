@@ -8,7 +8,7 @@ from typing import Callable
 
 from sqlalchemy import Connection, Engine, delete, insert, select
 
-from .schema import CORE_TABLES, metadata, schema_migrations
+from .schema import CORE_TABLES, metadata, room_blocks, schema_migrations
 
 
 def _utc_now_iso() -> str:
@@ -32,12 +32,26 @@ def _v1_down(conn: Connection) -> None:
         table.drop(conn, checkfirst=True)
 
 
+def _v2_up(conn: Connection) -> None:
+    room_blocks.create(conn, checkfirst=True)
+
+
+def _v2_down(conn: Connection) -> None:
+    room_blocks.drop(conn, checkfirst=True)
+
+
 MIGRATIONS: list[Migration] = [
     Migration(
         version=1,
         name="create_core_scheduler_tables",
         up=_v1_up,
         down=_v1_down,
+    ),
+    Migration(
+        version=2,
+        name="add_room_blocks_table",
+        up=_v2_up,
+        down=_v2_down,
     ),
 ]
 

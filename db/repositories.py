@@ -16,6 +16,7 @@ from .schema import (
     faculty,
     holidays,
     roles,
+    room_blocks,
     rooms,
     schedule_assignments,
     schedule_runs,
@@ -174,6 +175,40 @@ class RoomRepository(BaseTableRepository):
 
     def __init__(self, engine: Engine) -> None:
         super().__init__(engine, rooms)
+
+
+class RoomBlockRepository(BaseTableRepository):
+    """Pure CRUD data access for room availability and maintenance blocks."""
+
+    def __init__(self, engine: Engine) -> None:
+        super().__init__(engine, room_blocks)
+
+    def list_for_room(self, room_id: int, include_inactive: bool = False) -> list[dict[str, Any]]:
+        stmt = (
+            select(room_blocks)
+            .where(room_blocks.c.room_id == room_id)
+            .order_by(room_blocks.c.is_active.desc(), room_blocks.c.id.desc())
+        )
+        if not include_inactive:
+            stmt = stmt.where(room_blocks.c.is_active.is_(True))
+        with self.engine.connect() as conn:
+            rows = conn.execute(stmt).all()
+        return [self._deserialize(r) for r in rows]
+
+    def list_active(self, room_id: int | None = None) -> list[dict[str, Any]]:
+        stmt = (
+            select(room_blocks)
+            .where(room_blocks.c.is_active.is_(True))
+            .order_by(room_blocks.c.room_id.asc(), room_blocks.c.id.asc())
+        )
+        if room_id is not None:
+            stmt = stmt.where(room_blocks.c.room_id == room_id)
+        with self.engine.connect() as conn:
+            rows = conn.execute(stmt).all()
+        return [self._deserialize(r) for r in rows]
+
+    def soft_delete(self, block_id: int) -> dict[str, Any] | None:
+        return self.update(block_id, {"is_active": False})
 
 
 class FacultyRepository(BaseTableRepository):

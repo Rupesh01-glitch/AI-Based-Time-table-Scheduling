@@ -115,6 +115,7 @@ def create_wsgi_app(container: AppContainer):
             "run_statuses": container.config.run_statuses,
             "feature_flags": container.config.feature_flags,
             "room_types": container.config.room_types,
+            "room_block_reasons": container.config.room_block_reasons,
             "credit_rules": container.config.credit_rules,
             "ui": container.config.ui,
             "actor": {
@@ -175,6 +176,39 @@ def create_wsgi_app(container: AppContainer):
             if not isinstance(records, list):
                 raise ValidationError("Provide either 'records' (list) or 'csv_text' (string).")
             result = container.importers.import_records(actor, params["entity"], records)
+        return 200, result, {}
+
+    def handle_list_room_blocks(env, params, _body, actor):
+        qs = parse_qs(env.get("QUERY_STRING", ""))
+        include_inactive = qs.get("include_inactive", ["false"])[0].lower() in ("true", "1", "yes")
+        result = container.room_blocks.list_blocks_for_room(
+            actor=actor,
+            room_id=int(params["id"]),
+            include_inactive=include_inactive,
+        )
+        return 200, result, {}
+
+    def handle_create_room_block(_env, params, body, actor):
+        result = container.room_blocks.create_block(
+            actor=actor,
+            room_id=int(params["id"]),
+            payload=body,
+        )
+        return 201, result, {}
+
+    def handle_update_room_block(_env, params, body, actor):
+        result = container.room_blocks.update_block(
+            actor=actor,
+            block_id=int(params["block_id"]),
+            payload=body,
+        )
+        return 200, result, {}
+
+    def handle_delete_room_block(_env, params, _body, actor):
+        result = container.room_blocks.delete_block(
+            actor=actor,
+            block_id=int(params["block_id"]),
+        )
         return 200, result, {}
 
     def handle_list_runs(env, _params, _body, actor):
@@ -271,6 +305,11 @@ def create_wsgi_app(container: AppContainer):
     router.add("POST", "/api/runs/{id}/override", handle_save_override)
     router.add("PATCH", "/api/runs/{id}/status", handle_update_run_status)
     router.add("GET", "/api/runs/{id}", handle_get_run)
+
+    router.add("GET", "/api/rooms/{id}/blocks", handle_list_room_blocks)
+    router.add("POST", "/api/rooms/{id}/blocks", handle_create_room_block)
+    router.add("PATCH", "/api/rooms/blocks/{block_id}", handle_update_room_block)
+    router.add("DELETE", "/api/rooms/blocks/{block_id}", handle_delete_room_block)
 
     router.add("POST", "/api/entities/{entity}/import", handle_import_entity)
     router.add("GET", "/api/entities/{entity}", handle_list_entities)

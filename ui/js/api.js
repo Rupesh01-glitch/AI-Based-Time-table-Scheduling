@@ -49,6 +49,12 @@ export const api = {
   deleteEntity: (type, id) => request("DELETE", `/api/entities/${type}/${id}`),
   importEntities: (type, payload) => request("POST", `/api/entities/${type}/import`, payload),
 
+  listRoomBlocks: (roomId, includeInactive = false) =>
+    request("GET", `/api/rooms/${roomId}/blocks${includeInactive ? "?include_inactive=true" : ""}`),
+  createRoomBlock: (roomId, payload) => request("POST", `/api/rooms/${roomId}/blocks`, payload),
+  updateRoomBlock: (blockId, payload) => request("PATCH", `/api/rooms/blocks/${blockId}`, payload),
+  deleteRoomBlock: (blockId) => request("DELETE", `/api/rooms/blocks/${blockId}`),
+
   listRuns: (status = "") => request("GET", status ? `/api/runs?status=${encodeURIComponent(status)}` : "/api/runs"),
   getRun: (id) => request("GET", `/api/runs/${id}`),
   generateRun: (payload) => request("POST", "/api/runs/generate", payload),
