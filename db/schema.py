@@ -207,6 +207,25 @@ audit_logs = Table(
     Column("created_at", String(40), nullable=False),
 )
 
+room_blocks = Table(
+    "room_blocks",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("room_id", Integer, ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False),
+    Column("day_key", String(32), nullable=True),
+    Column("date_start", String(16), nullable=True),
+    Column("date_end", String(16), nullable=True),
+    Column("period_start", Integer, nullable=True),
+    Column("period_end", Integer, nullable=True),
+    Column("all_day", Boolean, nullable=False, default=False),
+    Column("reason_code", String(64), nullable=False),
+    Column("notes", Text, nullable=False, default=""),
+    Column("is_active", Boolean, nullable=False, default=True),
+    Column("created_by", String(64), nullable=False, default="system"),
+    Column("created_at", String(40), nullable=False),
+    Column("updated_at", String(40), nullable=False),
+)
+
 CORE_TABLES = [
     config_snapshots,
     time_grids,

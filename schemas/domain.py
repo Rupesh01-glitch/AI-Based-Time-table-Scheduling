@@ -71,6 +71,23 @@ class HolidaySpec:
 
 
 @dataclass(frozen=True)
+class RoomBlockSpec:
+    """Active room unavailability or maintenance window consumed by constraints."""
+
+    id: int
+    room_id: int
+    reason_code: str
+    day_key: str | None = None
+    date_start: str | None = None
+    date_end: str | None = None
+    period_start: int | None = None
+    period_end: int | None = None
+    all_day: bool = False
+    notes: str = ""
+    is_active: bool = True
+
+
+@dataclass(frozen=True)
 class BatchSpec:
     """Student cohort / program section attending classes."""
 
@@ -234,6 +251,7 @@ class ScheduleProblem:
     faculty: dict[int, FacultySpec]
     sessions: tuple[SessionSpec, ...]
     holidays: tuple[HolidaySpec, ...] = ()
+    room_blocks: tuple[RoomBlockSpec, ...] = ()
     config_version: str = "1.0.0"
     constraint_config: dict[str, dict[str, Any]] = field(default_factory=dict)
     feature_flags: dict[str, bool] = field(default_factory=dict)
@@ -249,6 +267,9 @@ class ScheduleProblem:
             "faculty": {str(k): asdict(v) for k, v in sorted(self.faculty.items())},
             "sessions": [asdict(s) for s in sorted(self.sessions, key=lambda x: x.session_id)],
             "holidays": [asdict(h) for h in self.holidays],
+            "room_blocks": [
+                asdict(rb) for rb in sorted(self.room_blocks, key=lambda x: (x.room_id, x.id))
+            ],
             "constraint_config": self.constraint_config,
             "feature_flags": self.feature_flags,
             "solver_defaults": self.solver_defaults,
@@ -320,6 +341,26 @@ class ScheduleProblem:
             )
             for h in data.get("holidays", [])
         )
+        room_blocks = tuple(
+            RoomBlockSpec(
+                id=int(rb["id"]),
+                room_id=int(rb["room_id"]),
+                reason_code=str(rb["reason_code"]),
+                day_key=rb.get("day_key"),
+                date_start=rb.get("date_start"),
+                date_end=rb.get("date_end"),
+                period_start=(
+                    int(rb["period_start"]) if rb.get("period_start") is not None else None
+                ),
+                period_end=(
+                    int(rb["period_end"]) if rb.get("period_end") is not None else None
+                ),
+                all_day=bool(rb.get("all_day", False)),
+                notes=str(rb.get("notes", "")),
+                is_active=bool(rb.get("is_active", True)),
+            )
+            for rb in data.get("room_blocks", [])
+        )
         return cls(
             time_grid=time_grid,
             batches=batches,
@@ -327,6 +368,7 @@ class ScheduleProblem:
             faculty=faculty,
             sessions=sessions,
             holidays=holidays,
+            room_blocks=room_blocks,
             config_version=str(data.get("config_version", "1.0.0")),
             constraint_config=dict(data.get("constraint_config", {})),
             feature_flags=dict(data.get("feature_flags", {})),

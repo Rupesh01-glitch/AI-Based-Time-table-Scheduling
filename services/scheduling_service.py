@@ -9,6 +9,7 @@ from db import (
     BatchRepository,
     FacultyRepository,
     HolidayRepository,
+    RoomBlockRepository,
     RoomRepository,
     ScheduleRunRepository,
     SubjectRepository,
@@ -19,6 +20,7 @@ from schemas import (
     DaySpec,
     FacultySpec,
     HolidaySpec,
+    RoomBlockSpec,
     RoomSpec,
     ScheduleProblem,
     SessionSpec,
@@ -30,6 +32,7 @@ from scheduler import TimetableSolver
 
 from .audit_service import AuditService
 from .rbac_service import Actor, RBACService
+from .room_block_service import row_to_room_block_spec
 
 
 class SchedulingService:
@@ -48,6 +51,7 @@ class SchedulingService:
         faculty: FacultyRepository,
         subjects: SubjectRepository,
         holidays: HolidayRepository,
+        room_blocks: RoomBlockRepository | None = None,
     ) -> None:
         self.config = config
         self.rbac = rbac
@@ -60,6 +64,7 @@ class SchedulingService:
         self.faculty = faculty
         self.subjects = subjects
         self.holidays = holidays
+        self.room_blocks = room_blocks
 
     def build_problem(
         self,
@@ -166,6 +171,12 @@ class SchedulingService:
             for h in self.holidays.list_for_grid(grid_spec.id)
         )
 
+        room_block_specs: tuple[RoomBlockSpec, ...] = ()
+        if self.room_blocks is not None:
+            room_block_specs = tuple(
+                row_to_room_block_spec(rb) for rb in self.room_blocks.list_active()
+            )
+
         problem = ScheduleProblem(
             time_grid=grid_spec,
             batches=batch_specs,
@@ -173,6 +184,7 @@ class SchedulingService:
             faculty=faculty_specs,
             sessions=tuple(sessions),
             holidays=holiday_specs,
+            room_blocks=room_block_specs,
             config_version=cfg.config_version,
             constraint_config=cfg.constraints,
             feature_flags=cfg.feature_flags,
@@ -291,6 +303,7 @@ class SchedulingService:
         out["rooms"] = list(room_map.values())
         out["assignments"] = enriched
         out["holidays"] = snapshot.get("holidays", [])
+        out["room_blocks"] = snapshot.get("room_blocks", [])
         return out
 
     def transition_status(self, actor: Actor, run_id: int, target_status: str) -> dict[str, Any]:

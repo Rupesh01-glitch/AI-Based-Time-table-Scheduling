@@ -7,6 +7,7 @@ from .entity_service import EntityService
 from .importers import ImportService
 from .override_service import OverrideService
 from .rbac_service import Actor, PermissionDeniedError, RBACService
+from .room_block_service import RoomBlockConflictError, RoomBlockService
 from .scheduling_service import SchedulingService
 
 __all__ = [
@@ -19,5 +20,7 @@ __all__ = [
     "OverrideService",
     "PermissionDeniedError",
     "RBACService",
+    "RoomBlockConflictError",
+    "RoomBlockService",
     "SchedulingService",
 ]

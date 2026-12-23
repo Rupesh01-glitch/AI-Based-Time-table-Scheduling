@@ -21,6 +21,7 @@ feature_flags:
   enable_manual_swap: true
   enable_ical_export: true
   enable_pdf_print_export: true
+  enable_room_blocks: true
   allow_partial_runs: true
 
 room_types:
@@ -36,6 +37,20 @@ room_types:
   - key: "seminar_room"
     label: "Seminar Room"
     description: "Small-group room for tutorials, electives, or discussions."
+
+room_block_reasons:
+  - key: "EXAM"
+    label: "Exam Hall Reservation"
+    description: "Reserved for examinations or proctored assessments."
+  - key: "MAINTENANCE"
+    label: "Maintenance / Repair"
+    description: "Temporarily unavailable due to repairs, electrical, or AV work."
+  - key: "EVENT"
+    label: "Campus Event"
+    description: "Reserved for workshops, guest lectures, or conferences."
+  - key: "CLEANING"
+    label: "Inspection / Deep Cleaning"
+    description: "Scheduled safety inspection or deep cleaning window."
 
 default_time_grid:
   code: "standard_5day"
@@ -103,6 +118,12 @@ constraints:
     kind: "hard"
     description: "Sessions cannot be placed on blocked holiday days or slots."
     params: {}
+  room_maintenance:
+    enabled: true
+    kind: "hard"
+    description: "Prevents assigning sessions to a room during an active availability or maintenance block."
+    params:
+      feature_flag: "enable_room_blocks"
   max_daily_faculty_load:
     enabled: true
     kind: "hard"
@@ -152,6 +173,7 @@ rbac:
         - "config:write"
         - "entity:read"
         - "entity:write"
+        - "campus:manage_rooms"
         - "run:read"
         - "run:generate"
         - "run:publish"

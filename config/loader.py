@@ -84,6 +84,14 @@ class AppConfig:
         return list(self.raw["room_types"])
 
     @property
+    def room_block_reasons(self) -> list[dict[str, Any]]:
+        return list(self.raw.get("room_block_reasons", []))
+
+    def room_block_reason_keys(self) -> set[str]:
+        """Return the set of configured room block reason keys."""
+        return {item["key"] for item in self.raw.get("room_block_reasons", [])}
+
+    @property
     def credit_rules(self) -> list[dict[str, Any]]:
         return list(self.raw["credit_rules"])
 

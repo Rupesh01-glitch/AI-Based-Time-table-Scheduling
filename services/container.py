@@ -13,6 +13,7 @@ from db import (
     FacultyRepository,
     HolidayRepository,
     RoleRepository,
+    RoomBlockRepository,
     RoomRepository,
     ScheduleRunRepository,
     SubjectRepository,
@@ -29,6 +30,7 @@ from .exporters import ExporterRegistry, exporter_registry as default_exporter_r
 from .importers import ImportService
 from .override_service import OverrideService
 from .rbac_service import RBACService
+from .room_block_service import RoomBlockService
 from .scheduling_service import SchedulingService
 
 
@@ -54,6 +56,7 @@ class AppContainer:
         self.departments = DepartmentRepository(self.database.engine)
         self.batches = BatchRepository(self.database.engine)
         self.rooms = RoomRepository(self.database.engine)
+        self.room_blocks_repo = RoomBlockRepository(self.database.engine)
         self.faculty = FacultyRepository(self.database.engine)
         self.subjects = SubjectRepository(self.database.engine)
         self.time_grids = TimeGridRepository(self.database.engine)
@@ -115,6 +118,16 @@ class AppContainer:
             faculty=self.faculty,
             subjects=self.subjects,
             holidays=self.holidays,
+            room_blocks=self.room_blocks_repo,
+        )
+        self.room_blocks = RoomBlockService(
+            config=self.config,
+            rbac=self.rbac,
+            audit=self.audit,
+            room_blocks=self.room_blocks_repo,
+            rooms=self.rooms,
+            time_grids=self.time_grids,
+            runs=self.runs,
         )
         self.overrides = OverrideService(
             config=self.config,
@@ -136,6 +149,7 @@ class AppContainer:
         self.rbac.config = new_cfg
         self.entities.config = new_cfg
         self.scheduling.config = new_cfg
+        self.room_blocks.config = new_cfg
         self.overrides.config = new_cfg
         self.diffs.config = new_cfg
         self.rbac.sync_roles_from_config(new_cfg)
