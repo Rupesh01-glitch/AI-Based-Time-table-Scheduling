@@ -84,6 +84,29 @@ class OverrideService:
         ]
         return proposed, touched
 
+    def _prepare_and_validate(
+        self,
+        run_id: int,
+        session_id: str,
+        target_day_key: str,
+        target_slot_indices: list[int],
+        target_room_id: int | None,
+        swap_with_session_id: str | None,
+    ) -> tuple[dict[str, Any], list[Assignment], set[str], list]:
+        run_row = self.runs.get_by_id(run_id)
+        if run_row is None:
+            raise KeyError(f"Schedule run #{run_id} not found.")
+        problem = ScheduleProblem.from_canonical_dict(run_row["input_snapshot"])
+        proposed, touched = self._apply_proposed_change(
+            raw_assignments=self.runs.get_assignments(run_id),
+            session_id=session_id,
+            target_day_key=target_day_key,
+            target_slot_indices=target_slot_indices,
+            target_room_id=target_room_id,
+            swap_with_session_id=swap_with_session_id,
+        )
+        return run_row, proposed, touched, self.solver.validate_assignments(problem, proposed)
+
     def validate_move(
         self,
         actor: Actor,
@@ -96,21 +119,9 @@ class OverrideService:
     ) -> dict[str, Any]:
         """Dry-run validate a move or swap before persisting anything."""
         self.rbac.require_permission(actor, "override:validate")
-        run_row = self.runs.get_by_id(run_id)
-        if run_row is None:
-            raise KeyError(f"Schedule run #{run_id} not found.")
-
-        problem = ScheduleProblem.from_canonical_dict(run_row["input_snapshot"])
-        raw_assignments = self.runs.get_assignments(run_id)
-        proposed, touched = self._apply_proposed_change(
-            raw_assignments=raw_assignments,
-            session_id=session_id,
-            target_day_key=target_day_key,
-            target_slot_indices=target_slot_indices,
-            target_room_id=target_room_id,
-            swap_with_session_id=swap_with_session_id,
+        _, proposed, touched, conflicts = self._prepare_and_validate(
+            run_id, session_id, target_day_key, target_slot_indices, target_room_id, swap_with_session_id
         )
-        conflicts = self.solver.validate_assignments(problem, proposed)
         relevant = [c.to_dict() for c in conflicts]
         return {
             "valid": len(relevant) == 0,
@@ -135,21 +146,9 @@ class OverrideService:
             raise RuntimeError("Manual swap/override feature flag is currently disabled.")
         self.rbac.require_permission(actor, "override:save")
 
-        run_row = self.runs.get_by_id(run_id)
-        if run_row is None:
-            raise KeyError(f"Schedule run #{run_id} not found.")
-
-        problem = ScheduleProblem.from_canonical_dict(run_row["input_snapshot"])
-        raw_assignments = self.runs.get_assignments(run_id)
-        proposed, touched = self._apply_proposed_change(
-            raw_assignments=raw_assignments,
-            session_id=session_id,
-            target_day_key=target_day_key,
-            target_slot_indices=target_slot_indices,
-            target_room_id=target_room_id,
-            swap_with_session_id=swap_with_session_id,
+        run_row, proposed, touched, conflicts = self._prepare_and_validate(
+            run_id, session_id, target_day_key, target_slot_indices, target_room_id, swap_with_session_id
         )
-        conflicts = self.solver.validate_assignments(problem, proposed)
         if conflicts:
             return {
                 "saved": False,

@@ -63,7 +63,6 @@ def _resolve_actor(environ: dict[str, Any], container: AppContainer) -> Actor:
     role_code = environ.get("HTTP_X_ACTOR_ROLE", "").strip()
     username = environ.get("HTTP_X_ACTOR_NAME", "").strip() or "local_user"
     if not role_code:
-        # Fallback for browser download links passing query param? Only role selection demo header or default.
         return container.rbac.default_actor()
     roles = {r["code"]: r for r in container.rbac.list_roles()}
     if role_code not in roles:

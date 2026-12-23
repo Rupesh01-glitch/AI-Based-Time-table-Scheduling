@@ -26,6 +26,28 @@ def _parse_iso_date(value: str | None, field_name: str) -> str | None:
     return text
 
 
+def row_to_room_block_spec(row: dict[str, Any]) -> RoomBlockSpec:
+    """Convert a room_blocks DB row dictionary into a normalized RoomBlockSpec DTO."""
+    return RoomBlockSpec(
+        id=int(row["id"]),
+        room_id=int(row["room_id"]),
+        reason_code=str(row["reason_code"]),
+        day_key=row.get("day_key"),
+        date_start=row.get("date_start"),
+        date_end=row.get("date_end"),
+        period_start=int(row["period_start"]) if row.get("period_start") is not None else None,
+        period_end=int(row["period_end"]) if row.get("period_end") is not None else None,
+        all_day=bool(row.get("all_day", False)),
+        notes=str(row.get("notes", "")),
+        is_active=bool(row.get("is_active", True)),
+    )
+
+
+def _intervals_overlap(lo_a, hi_a, lo_b, hi_b) -> bool:
+    """Return True if two inclusive intervals overlap."""
+    return lo_a <= hi_b and lo_b <= hi_a
+
+
 def _dates_overlap(
     a_start: str | None,
     a_end: str | None,
@@ -36,33 +58,31 @@ def _dates_overlap(
     # Unbounded recurring block overlaps any date range.
     if (not a_start and not a_end) or (not b_start and not b_end):
         return True
-    lo_a = a_start or "0001-01-01"
-    hi_a = a_end or "9999-12-31"
-    lo_b = b_start or "0001-01-01"
-    hi_b = b_end or "9999-12-31"
-    return lo_a <= hi_b and lo_b <= hi_a
+    return _intervals_overlap(
+        a_start or "0001-01-01",
+        a_end or "9999-12-31",
+        b_start or "0001-01-01",
+        b_end or "9999-12-31",
+    )
 
 
 def _days_overlap(a_day: str | None, b_day: str | None) -> bool:
-    if not a_day or not b_day:
-        return True
-    return a_day == b_day
+    return (not a_day or not b_day) or (a_day == b_day)
 
 
 def _periods_overlap(a: dict[str, Any], b: dict[str, Any]) -> bool:
     if a.get("all_day") or b.get("all_day"):
         return True
-    a_s = a.get("period_start")
-    a_e = a.get("period_end")
-    b_s = b.get("period_start")
-    b_e = b.get("period_end")
+    a_s, a_e = a.get("period_start"), a.get("period_end")
+    b_s, b_e = b.get("period_start"), b.get("period_end")
     if (a_s is None and a_e is None) or (b_s is None and b_e is None):
         return True
-    lo_a = int(a_s if a_s is not None else a_e)
-    hi_a = int(a_e if a_e is not None else a_s)
-    lo_b = int(b_s if b_s is not None else b_e)
-    hi_b = int(b_e if b_e is not None else b_s)
-    return lo_a <= hi_b and lo_b <= hi_a
+    return _intervals_overlap(
+        int(a_s if a_s is not None else a_e),
+        int(a_e if a_e is not None else a_s),
+        int(b_s if b_s is not None else b_e),
+        int(b_e if b_e is not None else b_s),
+    )
 
 
 class RoomBlockConflictError(RuntimeError):
@@ -93,19 +113,27 @@ class RoomBlockService:
         self.runs = runs
 
     def _to_spec(self, row: dict[str, Any]) -> RoomBlockSpec:
-        return RoomBlockSpec(
-            id=int(row["id"]),
-            room_id=int(row["room_id"]),
-            reason_code=str(row["reason_code"]),
-            day_key=row.get("day_key"),
-            date_start=row.get("date_start"),
-            date_end=row.get("date_end"),
-            period_start=int(row["period_start"]) if row.get("period_start") is not None else None,
-            period_end=int(row["period_end"]) if row.get("period_end") is not None else None,
-            all_day=bool(row.get("all_day", False)),
-            notes=str(row.get("notes", "")),
-            is_active=bool(row.get("is_active", True)),
-        )
+        return row_to_room_block_spec(row)
+
+    @staticmethod
+    def _build_mutation_response(
+        record: dict[str, Any],
+        conflicts: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        return {
+            "block": {
+                **record,
+                "day_of_week": record.get("day_key"),
+                "conflict_count": len(conflicts),
+            },
+            "published_conflicts": conflicts,
+            "has_conflicts": len(conflicts) > 0,
+            "warning": (
+                f"{len(conflicts)} published class(es) overlap this block. Re-run the solver or manually swap affected sessions."
+                if conflicts
+                else None
+            ),
+        }
 
     def _validate_and_normalize(
         self,
@@ -315,20 +343,7 @@ class RoomBlockService:
                 "published_conflict_count": len(conflicts),
             },
         )
-        return {
-            "block": {
-                **record,
-                "day_of_week": record.get("day_key"),
-                "conflict_count": len(conflicts),
-            },
-            "published_conflicts": conflicts,
-            "has_conflicts": len(conflicts) > 0,
-            "warning": (
-                f"{len(conflicts)} published class(es) overlap this block. Re-run the solver or manually swap affected sessions."
-                if conflicts
-                else None
-            ),
-        }
+        return self._build_mutation_response(record, conflicts)
 
     def update_block(self, actor: Actor, block_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         self.rbac.require_permission(actor, self.MANAGE_PERMISSION)
@@ -352,20 +367,7 @@ class RoomBlockService:
                 "published_conflict_count": len(conflicts),
             },
         )
-        return {
-            "block": {
-                **updated,
-                "day_of_week": updated.get("day_key"),
-                "conflict_count": len(conflicts),
-            },
-            "published_conflicts": conflicts,
-            "has_conflicts": len(conflicts) > 0,
-            "warning": (
-                f"{len(conflicts)} published class(es) overlap this block. Re-run the solver or manually swap affected sessions."
-                if conflicts
-                else None
-            ),
-        }
+        return self._build_mutation_response(updated, conflicts)
 
     def delete_block(self, actor: Actor, block_id: int) -> dict[str, Any]:
         """Soft-delete a room block by setting is_active = False."""

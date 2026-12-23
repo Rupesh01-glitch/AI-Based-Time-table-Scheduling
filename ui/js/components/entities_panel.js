@@ -42,10 +42,9 @@ export async function renderEntitiesView(root, state, reloadAll) {
   const formHtml = canWrite ? renderCreateForm(activeTab, meta, depts, batches, faculty, grids) : `<p class="muted">Read-only view (current role lacks <code>entity:write</code>).</p>`;
 
   let blocksDrawerHtml = "";
-  let blockData = null;
   if (activeTab === "rooms" && state.selectedBlockRoomId) {
     try {
-      blockData = await api.listRoomBlocks(state.selectedBlockRoomId, true);
+      const blockData = await api.listRoomBlocks(state.selectedBlockRoomId, true);
       blocksDrawerHtml = renderRoomBlocksDrawer(blockData, meta, grids);
     } catch (err) {
       blocksDrawerHtml = `<div class="alert alert-error">${esc(err.message)}</div>`;
@@ -102,14 +101,12 @@ export async function renderEntitiesView(root, state, reloadAll) {
   root.querySelectorAll("[data-open-blocks]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.selectedBlockRoomId = Number(btn.dataset.openBlocks);
-      state.lastBlockWarning = null;
       renderEntitiesView(root, state, reloadAll);
     });
   });
 
   root.querySelector("#btn-close-blocks")?.addEventListener("click", () => {
     state.selectedBlockRoomId = null;
-    state.lastBlockWarning = null;
     renderEntitiesView(root, state, reloadAll);
   });
 

@@ -32,6 +32,7 @@ from scheduler import TimetableSolver
 
 from .audit_service import AuditService
 from .rbac_service import Actor, RBACService
+from .room_block_service import row_to_room_block_spec
 
 
 class SchedulingService:
@@ -173,24 +174,7 @@ class SchedulingService:
         room_block_specs: tuple[RoomBlockSpec, ...] = ()
         if self.room_blocks is not None:
             room_block_specs = tuple(
-                RoomBlockSpec(
-                    id=int(rb["id"]),
-                    room_id=int(rb["room_id"]),
-                    reason_code=str(rb["reason_code"]),
-                    day_key=rb.get("day_key"),
-                    date_start=rb.get("date_start"),
-                    date_end=rb.get("date_end"),
-                    period_start=(
-                        int(rb["period_start"]) if rb.get("period_start") is not None else None
-                    ),
-                    period_end=(
-                        int(rb["period_end"]) if rb.get("period_end") is not None else None
-                    ),
-                    all_day=bool(rb.get("all_day", False)),
-                    notes=str(rb.get("notes", "")),
-                    is_active=bool(rb.get("is_active", True)),
-                )
-                for rb in self.room_blocks.list_active()
+                row_to_room_block_spec(rb) for rb in self.room_blocks.list_active()
             )
 
         problem = ScheduleProblem(

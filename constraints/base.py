@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
 from typing import Any
 
 from schemas import (
@@ -52,18 +51,6 @@ class ConstraintContext:
                 f_map[slot_idx] = asgn
                 b_map[slot_idx] = asgn
                 r_map[slot_idx] = asgn
-
-
-@dataclass
-class ConstraintMetadata:
-    """Declarative metadata describing a registered constraint plugin."""
-
-    id: str
-    kind: str  # "hard" or "soft"
-    description: str
-    default_enabled: bool = True
-    default_weight: float = 1.0
-    default_params: dict[str, Any] = field(default_factory=dict)
 
 
 class HardConstraint(ABC):
